@@ -8,6 +8,9 @@
         //set output directory path
         string outputDirectoryPath = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\Documents\Automations\Orders\Sent");
         Console.WriteLine($"Output directory: {outputDirectoryPath}");
+        //input directory path - include intake
+        string intakeDirectoryPath = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\Documents\Automations\Orders\ToSend_IncludeIntake");
+        Console.WriteLine($"Monitoring directory (including intake): {intakeDirectoryPath}");
 
         //if directories do not exist, create it:
         //input Directory
@@ -15,7 +18,11 @@
         {
             Directory.CreateDirectory(directoryPath);
         }
-
+        //input Directory - include intake
+        if (!Directory.Exists(intakeDirectoryPath))
+        {
+            Directory.CreateDirectory(intakeDirectoryPath);
+        }
         //output Directory
         if (!Directory.Exists(outputDirectoryPath))
         {
@@ -34,6 +41,7 @@
             { "Order - F", "fontana@allcareprovider.com" },
             { "Order - OC", "orange.county@allcareprovider.com" },
             { "Order - CL", "carelon@allcareprovider.com" },
+            { "Order - M", "medicare@allcareprovider.com" },
             { "Order - Test", "christian.ortiz@allcareprovider.com" }
         };
 
@@ -97,7 +105,7 @@
 
         //Load footer info from footer.txt if it exists, else set to empty string
         string footerPath = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\Documents\Automations\Orders\footer.txt");
-        string footerInfo = "<br><br>Thank you!";
+        string footerInfo = "Thank you!";
 
         if (File.Exists(footerPath))
         {
@@ -126,9 +134,19 @@
                 Console.WriteLine("SMTP credentials are required.");
                 Environment.Exit(1);
             }
-            ProcessFiles(filePath, smtpUser, smtpPassword);
+            ProcessFiles(filePath, smtpUser, smtpPassword, false);
         }
-
+        
+        //For each PDF file already in the includeIntake directory, process it, then move it to the output directory if it is not being used. Else, wait.
+        foreach (var filePath in Directory.GetFiles(intakeDirectoryPath, "*.pdf"))
+        {
+            if (string.IsNullOrWhiteSpace(smtpUser) || string.IsNullOrWhiteSpace(smtpPassword))
+            {
+                Console.WriteLine("SMTP credentials are required.");
+                Environment.Exit(1);
+            }
+            ProcessFiles(filePath, smtpUser, smtpPassword, true);
+        }
 
         //Every 10 seconds, check the directory for new PDF files and process them. Exit when the user presses [enter].
         while (true)
@@ -136,13 +154,19 @@
             foreach (var filePath in Directory.GetFiles(directoryPath, "*.pdf"))
             {
                 //Process the file (similar to the code above)
-                ProcessFiles(filePath, smtpUser, smtpPassword);
+                ProcessFiles(filePath, smtpUser, smtpPassword, false);
+            }
+            
+            foreach (var filePath in Directory.GetFiles(intakeDirectoryPath, "*.pdf"))
+            {
+                //Process the file (similar to the code above)
+                ProcessFiles(filePath, smtpUser, smtpPassword, true);
             }
             Thread.Sleep(10000);
         }
 
         //send email with smtp with file attachment
-        void send_email(string recipientEmail, string subject, string body, string[] attachmentPaths, string smtpUser, string smtpPassword)
+        void send_email(string recipientEmail, string subject, string body, string[] attachmentPaths, string smtpUser, string smtpPassword, bool includeIntake = false)
         {
             
         
@@ -164,6 +188,10 @@
                     
                     mailMessage.From = new System.Net.Mail.MailAddress(smtpUser);
                     mailMessage.To.Add(recipientEmail);
+                    if (includeIntake)
+                    {
+                        mailMessage.CC.Add("intake.comcare@allcareprovider.com");
+                    }
                     mailMessage.Subject = subject;
                     mailMessage.Body = body + '\n' + '\n' + footerInfo;
                     //mailMessage.IsBodyHtml = true;
@@ -233,7 +261,7 @@
 
         }
 
-        void ProcessFiles(string filePath, string? smtpUser, string? smtpPassword)
+        void ProcessFiles(string filePath, string? smtpUser, string? smtpPassword, bool includeIntake = false)
         {
             //Ensure there is a non-null smtpUser and smtpPassword before proceeding
             if (string.IsNullOrWhiteSpace(smtpUser) || string.IsNullOrWhiteSpace(smtpPassword))
@@ -259,7 +287,7 @@
             //If (ECAH) is found in the file name, set the recipient email to a specific address
             else if (fileName.Contains("ECAH"))
             {
-                recipientEmail = "ecah@allcareprovider.com";
+                recipientEmail = "kp.ecah@allcareprovider.com";
             }
             else
             {
@@ -279,19 +307,19 @@
             {
                 string subject = $"ROC Order for {patientName}";
                 string body = $"The ROC order for {patientName} is attached.";
-                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword);
+                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword, includeIntake);
             }
             else if(fileName.Contains("Order -"))
             {
                 string subject = $"Order for {patientName}";
                 string body = $"The order for {patientName} is attached.";
-                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword);
+                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword, includeIntake);
             }
             else
             {
                 string subject = $"File: {patientName}";
                 string body = $"The file for {patientName} is attached.";
-                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword);
+                send_email(recipientEmail, subject, body, new string[] { filePath }, smtpUser, smtpPassword, includeIntake);
             }
         }
     }

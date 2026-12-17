@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SendOrdersViaEmail")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1a81a9d9ebb6d56f1ac0e031b836cbd33afa510f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ece1c31c13ef24647a89d1e1de171cbd1cb3227c")]
 [assembly: System.Reflection.AssemblyProductAttribute("SendOrdersViaEmail")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SendOrdersViaEmail")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
